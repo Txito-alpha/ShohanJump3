@@ -3,18 +3,19 @@
 ShohanJump 3
 A QGIS plugin
 This plugin shows specific Shohan and filters by office name.
-version              : 3.1.0
+version              : 3.1.1
 copyright            : (C) 2026 by Hokkaido IT Team
 """
 
 from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication
-from qgis.PyQt.QtGui import *
+from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QToolBar
 from qgis.utils import iface
 from qgis.core import QgsVectorLayer
 from qgis.core import QgsProject, QgsMapLayer, QgsExpression, QgsCoordinateTransform
 from .shohan_jump_dialog import ShohanJumpDialog
 import os.path
+
 
 class ShohanJump:
     """QGIS Plugin Implementation."""
@@ -82,7 +83,12 @@ class ShohanJump:
 
     def initGui(self):
         icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icon.png')
-        self.main_action = self.add_action(icon_path, text=self.tr(u'小班JUMP3'), callback=self.run, parent=self.iface.mainWindow())
+        self.main_action = self.add_action(
+            icon_path,
+            text=self.tr(u'小班JUMP3'),
+            callback=self.run,
+            parent=self.iface.mainWindow()
+        )
         self.first_start = True
         self.dlg = ShohanJumpDialog()
 
@@ -191,7 +197,10 @@ class ShohanJump:
             def select_features(layer, field_d, value_d, field_a, value_a, field_b, value_b, field_c):
                 conditions = []
                 if value_d.strip():
-                    conditions.append("{} = {}".format(QgsExpression.quotedColumnRef(field_d), QgsExpression.quotedString(value_d.strip())))
+                    conditions.append("{} = {}".format(
+                        QgsExpression.quotedColumnRef(field_d),
+                        QgsExpression.quotedString(value_d.strip())
+                    ))
                 conditions.append("{} = {}".format(QgsExpression.quotedColumnRef(field_a), value_a))
                 base_expr = ' and '.join(conditions)
                 if value_b.strip() == '':
@@ -245,7 +254,9 @@ class ShohanJump:
                 self.dlg.shomeisho.clear()
                 self.dlg.shomeisho.addItem('')
                 values = []
-                if layer is not None and layer.type() == QgsMapLayer.VectorLayer and '署名称' in [field.name() for field in layer.fields()]:
+                if (layer is not None
+                        and layer.type() == QgsMapLayer.VectorLayer
+                        and '署名称' in [field.name() for field in layer.fields()]):
                     idx = layer.fields().indexFromName('署名称')
                     values = sorted({str(value) for value in layer.uniqueValues(idx)
                                      if value not in [None, '']})
