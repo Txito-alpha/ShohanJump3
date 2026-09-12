@@ -2,14 +2,15 @@
 name=Shohan Jump 3
 qgisMinimumVersion=3.34
 description=小班Jumpと林道Jumpを国有林ツールバーから利用できます。 / Provides Shohan Jump and Rindo Jump actions on the National Forest toolbar.
-version=3.2.0
+version=3.2.1
 author=Hokkaido IT Team
 email=22rinya05@gmail.com
 about=小班ジャンプは、国有林の小班区画レイヤを対象に、署名称、林班主番、小班名、小班枝番を指定して対象地物を選択・ズームするQGISプラグインです。 / Shohan Jump selects and zooms to Japan National Forest Shohan features using office name, Rinpan number, Shohan name and branch number.
 tracker=https://github.com/Txito-alpha/ShohanJump3
 repository=https://github.com/Txito-alpha/ShohanJump3
 hasProcessingProvider=no
-changelog=3.2.0: 林道Jump 1.1.1をサブモジュールとして統合。小班Jumpのインストールで、国有林ツールバーに小班Jump・林道Jumpの2アイコンを表示。UI・設定は独立。 / Integrated Rindo Jump 1.1.1 as a submodule. Installing Shohan Jump adds both Shohan Jump and Rindo Jump icons to the National Forest toolbar, with independent UIs and settings.<br>
+changelog=3.2.1: Qt6/PyQt6対応（scoped enumへの統一、exec()への置換）とflake8指摘（star import）の解消。 / Added Qt6/PyQt6 compatibility (scoped enum access, exec()) and resolved a flake8 star-import warning.<br>
+3.2.0: 林道Jump 1.1.1をサブモジュールとして統合。小班Jumpのインストールで、国有林ツールバーに小班Jump・林道Jumpの2アイコンを表示。UI・設定は独立。 / Integrated Rindo Jump 1.1.1 as a submodule. Installing Shohan Jump adds both Shohan Jump and Rindo Jump icons to the National Forest toolbar, with independent UIs and settings.<br>
 3.1.3: 「ズーム後にフォームを閉じる」を追加（デフォルトON）。設定をQSettingsで保存。 / Added “Close form after zoom” (ON by default) with QSettings persistence.<br>
 3.1.2: 「キャンバスの縮尺を固定」を追加。設定をQSettingsで保存。 / Added “Lock canvas scale” with QSettings persistence.<br>
 3.1.1: OK押下時、現在の縮尺を維持して選択地物の中心へ移動。 / Preserved the current map scale when centering on selected features.<br>

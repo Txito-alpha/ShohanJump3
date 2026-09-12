@@ -42,9 +42,9 @@ class RindoJump:
             self.dlg.roadFieldCombo.fieldChanged.connect(self._refresh_road_names)
             self._restore_ui_state()
             while True:
-                result=self.dlg.exec_()
+                result=self.dlg.exec()
                 self._save_dialog_geometry()
-                if result!=QDialog.Accepted: break
+                if result!=QDialog.DialogCode.Accepted: break
                 self._save_ui_state()
                 if not self._jump_to_rindo():
                     continue
@@ -124,8 +124,8 @@ class RindoJump:
     def _set_candidates(self,combo,values,contains=True):
         current=combo.currentText().strip(); combo.blockSignals(True); combo.clear(); combo.addItems(values)
         combo.setCurrentText(current if current else (values[0] if values else '')); combo.blockSignals(False)
-        cp=QCompleter(values,combo); cp.setCaseSensitivity(Qt.CaseInsensitive)
-        cp.setFilterMode(Qt.MatchContains if contains else Qt.MatchStartsWith); combo.setCompleter(cp)
+        cp=QCompleter(values,combo); cp.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        cp.setFilterMode(Qt.MatchFlag.MatchContains if contains else Qt.MatchFlag.MatchStartsWith); combo.setCompleter(cp)
     def _refresh_office_codes(self):
         if self.dlg: self._set_candidates(self.dlg.officeCodeCombo,self._unique_values(self.dlg.layerCombo.currentLayer(),self.dlg.officeFieldCombo.currentField(),True),False)
     def _refresh_road_names(self):

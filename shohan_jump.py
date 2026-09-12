@@ -3,12 +3,12 @@
 ShohanJump 3
 A QGIS plugin
 This plugin shows specific Shohan and filters by office name.
-version              : 3.1.3
+version              : 3.2.1
 copyright            : (C) 2026 by Hokkaido IT Team
 """
 
 from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication
-from qgis.PyQt.QtGui import *
+from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QToolBar
 from qgis.utils import iface
 from qgis.core import QgsVectorLayer
@@ -353,7 +353,7 @@ class ShohanJump:
                 pass
             self.dlg.button_box.accepted.connect(execute_jump_with_form_option)
             self.dlg.show()
-            self.dlg.exec_()
+            self.dlg.exec()
             self.save_input_settings()
         finally:
             self.dialog_running = False
