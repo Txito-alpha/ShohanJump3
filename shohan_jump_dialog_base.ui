@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>260</width>
-    <height>292</height>
+    <height>340</height>
    </rect>
   </property>
   <property name="sizePolicy">
@@ -123,10 +123,36 @@
      <item>
       <widget class="QCheckBox" name="keep_selection">
        <property name="text">
-        <string>選択状態を維持</string>
+        <string>ズーム時に地物を選択</string>
        </property>
        <property name="toolTip">
-        <string>オンの場合、ズーム後も地物の選択状態を維持します。オフの場合はズーム後に選択解除します。</string>
+        <string>オンの場合、ズーム後も対象地物を選択状態で維持します。オフの場合はズーム後に選択解除します。</string>
+       </property>
+       <property name="checked">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QCheckBox" name="close_form_after_zoom">
+       <property name="text">
+        <string>ズーム後にフォームを閉じる</string>
+       </property>
+       <property name="toolTip">
+        <string>オンの場合、OKボタンでズームした後にフォームを閉じます。オフの場合はフォームを表示したまま続けて検索できます。</string>
+       </property>
+       <property name="checked">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QCheckBox" name="fixed_scale">
+       <property name="text">
+        <string>キャンバスの縮尺を固定</string>
+       </property>
+       <property name="toolTip">
+        <string>オンの場合、現在の縮尺を維持したまま選択地物の中心へ移動します。オフの場合は選択地物全体が収まる縮尺にします。</string>
        </property>
        <property name="checked">
         <bool>false</bool>
@@ -182,12 +208,6 @@
  </customwidgets>
  <resources />
  <connections>
-  <connection>
-   <sender>button_box</sender>
-   <signal>accepted()</signal>
-   <receiver>ShohanJumpDialogBase</receiver>
-   <slot>accept()</slot>
-  </connection>
   <connection>
    <sender>button_box</sender>
    <signal>rejected()</signal>

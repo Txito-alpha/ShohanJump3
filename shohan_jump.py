@@ -3,19 +3,19 @@
 ShohanJump 3
 A QGIS plugin
 This plugin shows specific Shohan and filters by office name.
-version              : 3.1.1
+version              : 3.1.3
 copyright            : (C) 2026 by Hokkaido IT Team
 """
 
 from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication
-from qgis.PyQt.QtGui import QIcon
+from qgis.PyQt.QtGui import *
 from qgis.PyQt.QtWidgets import QAction, QToolBar
 from qgis.utils import iface
 from qgis.core import QgsVectorLayer
 from qgis.core import QgsProject, QgsMapLayer, QgsExpression, QgsCoordinateTransform
 from .shohan_jump_dialog import ShohanJumpDialog
+from .rindo_jump.rindo_jump import RindoJump
 import os.path
-
 
 class ShohanJump:
     """QGIS Plugin Implementation."""
@@ -38,6 +38,7 @@ class ShohanJump:
         self.main_action = None
         self.settings_prefix = 'HokkaidoITTeam/ShohanJump3'
         self.restored_office_name = ''
+        self.rindo_plugin = RindoJump(iface)
 
     def tr(self, message):
         return QCoreApplication.translate('ShohanJump3', message)
@@ -83,16 +84,13 @@ class ShohanJump:
 
     def initGui(self):
         icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icon.png')
-        self.main_action = self.add_action(
-            icon_path,
-            text=self.tr(u'小班JUMP3'),
-            callback=self.run,
-            parent=self.iface.mainWindow()
-        )
+        self.main_action = self.add_action(icon_path, text=self.tr(u'小班JUMP3'), callback=self.run, parent=self.iface.mainWindow())
         self.first_start = True
         self.dlg = ShohanJumpDialog()
+        self.rindo_plugin.initGui()
 
     def unload(self):
+        self.rindo_plugin.unload()
         for action in self.actions:
             self.iface.removePluginMenu(self.tr(u'国有林ツール'), action)
             if self.toolbar is not None:
@@ -155,6 +153,19 @@ class ShohanJump:
         self.dlg.keep_selection.setChecked(
             self.bool_setting('keepSelection', False)
         )
+        self.dlg.fixed_scale.setChecked(
+            self.bool_setting('fixedScale', False)
+        )
+        settings = QSettings()
+        close_key = self.setting_key('closeFormAfterZoom')
+        if settings.contains(close_key):
+            close_form = self.bool_setting('closeFormAfterZoom', True)
+        elif settings.contains(self.setting_key('keepFormOpen')):
+            # 旧3.1.3設定から意味を反転して移行する。
+            close_form = not self.bool_setting('keepFormOpen', False)
+        else:
+            close_form = True
+        self.dlg.close_form_after_zoom.setChecked(close_form)
 
     def save_input_settings(self):
         """現在の入力状態をQSettingsへ保存する。"""
@@ -178,6 +189,15 @@ class ShohanJump:
             self.setting_key('keepSelection'),
             self.dlg.keep_selection.isChecked()
         )
+        settings.setValue(
+            self.setting_key('fixedScale'),
+            self.dlg.fixed_scale.isChecked()
+        )
+        settings.setValue(
+            self.setting_key('closeFormAfterZoom'),
+            self.dlg.close_form_after_zoom.isChecked()
+        )
+        settings.remove(self.setting_key('keepFormOpen'))
 
     def run(self):
         if self.dialog_running:
@@ -197,10 +217,7 @@ class ShohanJump:
             def select_features(layer, field_d, value_d, field_a, value_a, field_b, value_b, field_c):
                 conditions = []
                 if value_d.strip():
-                    conditions.append("{} = {}".format(
-                        QgsExpression.quotedColumnRef(field_d),
-                        QgsExpression.quotedString(value_d.strip())
-                    ))
+                    conditions.append("{} = {}".format(QgsExpression.quotedColumnRef(field_d), QgsExpression.quotedString(value_d.strip())))
                 conditions.append("{} = {}".format(QgsExpression.quotedColumnRef(field_a), value_a))
                 base_expr = ' and '.join(conditions)
                 if value_b.strip() == '':
@@ -254,9 +271,7 @@ class ShohanJump:
                 self.dlg.shomeisho.clear()
                 self.dlg.shomeisho.addItem('')
                 values = []
-                if (layer is not None
-                        and layer.type() == QgsMapLayer.VectorLayer
-                        and '署名称' in [field.name() for field in layer.fields()]):
+                if layer is not None and layer.type() == QgsMapLayer.VectorLayer and '署名称' in [field.name() for field in layer.fields()]:
                     idx = layer.fields().indexFromName('署名称')
                     values = sorted({str(value) for value in layer.uniqueValues(idx)
                                      if value not in [None, '']})
@@ -272,20 +287,24 @@ class ShohanJump:
                 self.dlg.shomeisho.blockSignals(False)
 
             def jump_the_shohan(layer):
+                """縮尺固定ONなら現縮尺を維持し、OFFなら選択地物全体を表示する。"""
                 canvas = iface.mapCanvas()
                 extent = layer.boundingBoxOfSelected()
                 if extent.isNull() or extent.isEmpty():
-                    canvas.zoomToSelected(layer)
                     return
                 destination_crs = canvas.mapSettings().destinationCrs()
                 if layer.crs() != destination_crs:
                     transform = QgsCoordinateTransform(layer.crs(), destination_crs, QgsProject.instance())
                     extent = transform.transformBoundingBox(extent)
-                extent.scale(1.15)
-                canvas.setExtent(extent)
+                if self.dlg.fixed_scale.isChecked():
+                    current_scale = canvas.scale()
+                    canvas.setCenter(extent.center())
+                    canvas.zoomScale(current_scale)
+                else:
+                    extent.scale(1.15)
+                    canvas.setExtent(extent)
                 canvas.refresh()
 
-            selected_features = 0
             self.restore_input_settings()
             set_default_shohankukaku_layer()
             populate_shomeisho(preferred_text=self.restored_office_name)
@@ -294,36 +313,48 @@ class ShohanJump:
             except (TypeError, RuntimeError):
                 pass
             self.dlg.shohankukaku.layerChanged.connect(populate_shomeisho)
-            while selected_features == 0:
-                self.dlg.show()
-                result = self.dlg.exec_()
+
+            def execute_jump():
+                # OKボタンではダイアログを閉じず、検索と地図移動だけを実行する。
                 self.save_input_settings()
-                if result:
-                    layer = self.dlg.shohankukaku.currentLayer()
-                    field_d = '署名称'
-                    value_d = self.dlg.shomeisho.currentText()
-                    field_a = '林班主番'
-                    value_a = self.dlg.rinpan.value()
-                    field_b = '小班名'
-                    value_b = self.dlg.shohan.text()
-                    field_c = '小班枝番'
-                    translation_table = str.maketrans({chr(0xFF01 + i): chr(0x21 + i) for i in range(94)})
-                    value_b = value_b.translate(translation_table)
-                    if layer is not None and layer.type() == QgsMapLayer.VectorLayer:
-                        deselect_all_features()
-                        select_features(layer, field_d, value_d, field_a, value_a, field_b, value_b, field_c)
-                        selected_features = layer.selectedFeatureCount()
-                    if selected_features:
-                        jump_the_shohan(layer)
-                        if not self.dlg.keep_selection.isChecked():
-                            layer.removeSelection()
-                        comment = ''
-                    else:
-                        comment = '小班が存在しません。'
-                    self.dlg.label_5.setText(comment)
-                    self.dlg.label_5.setStyleSheet('QLabel { color : red; }')
+                selected_features = 0
+                layer = self.dlg.shohankukaku.currentLayer()
+                field_d = '署名称'
+                value_d = self.dlg.shomeisho.currentText()
+                field_a = '林班主番'
+                value_a = self.dlg.rinpan.value()
+                field_b = '小班名'
+                value_b = self.dlg.shohan.text()
+                field_c = '小班枝番'
+                translation_table = str.maketrans({chr(0xFF01 + i): chr(0x21 + i) for i in range(94)})
+                value_b = value_b.translate(translation_table)
+                if layer is not None and layer.type() == QgsMapLayer.VectorLayer:
+                    deselect_all_features()
+                    select_features(layer, field_d, value_d, field_a, value_a, field_b, value_b, field_c)
+                    selected_features = layer.selectedFeatureCount()
+                if selected_features:
+                    jump_the_shohan(layer)
+                    if not self.dlg.keep_selection.isChecked():
+                        layer.removeSelection()
+                    comment = ''
                 else:
-                    break
+                    comment = '小班が存在しません。'
+                self.dlg.label_5.setText(comment)
+                self.dlg.label_5.setStyleSheet('QLabel { color : red; }')
+
+            def execute_jump_with_form_option():
+                execute_jump()
+                if self.dlg.close_form_after_zoom.isChecked():
+                    self.dlg.accept()
+
+            try:
+                self.dlg.button_box.accepted.disconnect()
+            except (TypeError, RuntimeError):
+                pass
+            self.dlg.button_box.accepted.connect(execute_jump_with_form_option)
+            self.dlg.show()
+            self.dlg.exec_()
+            self.save_input_settings()
         finally:
             self.dialog_running = False
             if self.main_action is not None:
