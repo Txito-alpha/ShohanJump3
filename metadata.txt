@@ -2,14 +2,16 @@
 name=Shohan Jump 3
 qgisMinimumVersion=3.34
 description=小班Jumpと林道Jumpを国有林ツールバーから利用できます。 / Provides Shohan Jump and Rindo Jump actions on the National Forest toolbar.
-version=3.3.2
+version=3.3.4
 author=Hokkaido IT Team
 email=22rinya05@gmail.com
 about=小班ジャンプは、国有林の小班区画レイヤを対象に、署名称、林班主番、小班名、小班枝番を指定して対象地物を選択・ズームするQGISプラグインです。 / Shohan Jump selects and zooms to Japan National Forest Shohan features using office name, Rinpan number, Shohan name and branch number.
 tracker=https://github.com/Txito-alpha/ShohanJump3
 repository=https://github.com/Txito-alpha/ShohanJump3
 hasProcessingProvider=no
-changelog=3.3.2: Excelからコピー＆ペーストしたデータで、小班枝番が別の列に分かれている場合（[林班] [小班] [枝番] の3列）に対応し、「い」「1」を自動で「い1」に結合。あわせて、全角・0埋めの枝番（例: 「い０１」）を自動で「い1」に変換（従来モード・コピー＆ペーストモードの両方）。 / Supported pasted data where the branch number is in a separate column (joined automatically, e.g. い + 1 → い1), and normalized full-width / zero-padded branch numbers (e.g. い０１ → い1) in both input modes.<br>
+changelog=3.3.4: 林道Jumpの署コード／署名称のプルダウンを、署コードの代わりに「石狩森林管理署（100）」のように署名で表示（局署コード表を内蔵。検索・保存は従来どおり署コードの値）。署名でも入力可。置換は「署情報フィールド」が既定の検索（署コード・署名称・森林管理署・署CD・署コード番号）に該当する場合のみで、手動で別のフィールドを選んだ場合はそのままの値を表示。 / Rindo Jump office dropdown now shows office names (e.g. 石狩森林管理署（100）) using a built-in code table (searching and saved values still use the code). Names are substituted only when the office field is one of the default candidates; other fields show raw values.<br>
+ 3.3.3: 林道Jumpをタブ式に変更。「＋」でタブを追加、「×」で削除、ダブルクリックまたは「名前」ボタンでタブ名を変更でき、タブごとに道路レイヤ・フィールド・署コード・路線名を保存（最大20タブ、タブの並べ替え可）。旧単一設定は最初のタブへ自動移行。林道Jumpも起動中はツールバーのアイコンをグレーアウト。UIの「林道名フィールド」「林道名」を「路線名フィールド」「路線名」に変更。QgsRectangle.setMinimal() を setNull() に置換。 / Rindo Jump now uses user-managed tabs (add with +, close with ×, rename by double-click), each saving its own layer and fields (up to 20; legacy settings migrate to the first tab). The Rindo Jump toolbar icon is disabled while its dialog is open. Renamed UI labels to 路線名. Replaced deprecated QgsRectangle.setMinimal() with setNull().<br>
+ 3.3.2: Excelからコピー＆ペーストしたデータで、小班枝番が別の列に分かれている場合（[林班] [小班] [枝番] の3列）に対応し、「い」「1」を自動で「い1」に結合。あわせて、全角・0埋めの枝番（例: 「い０１」）を自動で「い1」に変換（従来モード・コピー＆ペーストモードの両方）。 / Supported pasted data where the branch number is in a separate column (joined automatically, e.g. い + 1 → い1), and normalized full-width / zero-padded branch numbers (e.g. い０１ → い1) in both input modes.<br>
  3.3.1: 「Excelからコピー＆ペースト」チェックボックスを追加し、従来の入力（林班主番・小班名）とコピー＆ペーストによる一括入力を切り替え可能に。モードは次回起動時も保持。 / Added an “Excel copy & paste” checkbox to switch between the standard input and bulk paste mode (persisted).<br>
  3.3.0: Excelの表（A列=林班、B列=小班）を貼り付けて複数林班・小班を一括選択できる「一括入力」欄を追加。 / Added bulk input by pasting an Excel table (A=Rinpan, B=Shohan).<br>
  3.2.1: Qt6/PyQt6対応（scoped enumへの統一、exec()への置換、PyQGIS API側のenumスコープ化）とflake8指摘（star import）の解消。 / Added Qt6/PyQt6 compatibility (scoped enum access for Qt and PyQGIS, exec()) and resolved a flake8 star-import warning.<br>

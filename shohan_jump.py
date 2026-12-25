@@ -3,7 +3,7 @@
 ShohanJump 3
 A QGIS plugin
 This plugin shows specific Shohan and filters by office name.
-version              : 3.3.2
+version              : 3.3.4
 copyright            : (C) 2026 by Hokkaido IT Team
 """
 
