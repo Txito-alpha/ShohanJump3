@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-from qgis.PyQt.QtGui import QIntValidator
 from qgis.PyQt.QtWidgets import (QDialog,QVBoxLayout,QFormLayout,QDialogButtonBox,
                                  QComboBox,QLabel,QCheckBox)
 from qgis.gui import QgsMapLayerComboBox,QgsFieldComboBox
@@ -11,14 +10,13 @@ class RindoJumpDialog(QDialog):
         self.setWindowTitle('林道Jump'); self.resize(410,310)
         layout=QVBoxLayout(self); form=QFormLayout()
         self.layerCombo=QgsMapLayerComboBox(self)
-        self.layerCombo.setFilters(QgsMapLayerProxyModel.VectorLayer)
+        self.layerCombo.setFilters(QgsMapLayerProxyModel.Filter.VectorLayer)
         form.addRow('林道レイヤ',self.layerCombo)
         self.officeFieldCombo=QgsFieldComboBox(self); self.officeFieldCombo.setAllowEmptyFieldName(False)
-        form.addRow('署コードフィールド',self.officeFieldCombo)
+        form.addRow('署情報フィールド',self.officeFieldCombo)
         self.officeCodeCombo=QComboBox(self); self.officeCodeCombo.setEditable(True)
         self.officeCodeCombo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self.officeCodeCombo.lineEdit().setValidator(QIntValidator(self.officeCodeCombo))
-        form.addRow('署コード',self.officeCodeCombo)
+        form.addRow('署コード／署名称',self.officeCodeCombo)
         self.roadFieldCombo=QgsFieldComboBox(self); self.roadFieldCombo.setAllowEmptyFieldName(False)
         form.addRow('林道名フィールド',self.roadFieldCombo)
         self.roadNameCombo=QComboBox(self); self.roadNameCombo.setEditable(True)
@@ -39,7 +37,7 @@ class RindoJumpDialog(QDialog):
         self.lockScaleCheckBox.setToolTip('オンの場合、現在の縮尺を維持して対象地物の中心へ移動します。')
         layout.addWidget(self.lockScaleCheckBox)
 
-        layout.addWidget(QLabel('署コード＋林道名の完全一致で検索します。',self))
+        layout.addWidget(QLabel('署コードまたは署名称＋林道名の完全一致で検索します。',self))
         self.button_box=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel,self)
         self.button_box.accepted.connect(self.accept); self.button_box.rejected.connect(self.reject)
         layout.addWidget(self.button_box)

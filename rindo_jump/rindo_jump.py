@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Rindo Jump 1.1.1"""
+"""Rindo Jump 1.1.2"""
 import os
 from qgis.PyQt.QtCore import Qt,QSettings
 from qgis.PyQt.QtGui import QIcon
@@ -99,7 +99,7 @@ class RindoJump:
     def _on_layer_changed(self,layer):
         if not isinstance(layer,QgsVectorLayer): return
         self.dlg.officeFieldCombo.setLayer(layer); self.dlg.roadFieldCombo.setLayer(layer)
-        self._set_field(self.dlg.officeFieldCombo,layer,['森林管理署','署コード','署CD','署コード番号'])
+        self._set_field(self.dlg.officeFieldCombo,layer,['署コード','署名称','森林管理署','署CD','署コード番号'])
         self._set_field(self.dlg.roadFieldCombo,layer,['林道名','路線名','名称','name','Name'])
         self._refresh_office_codes(); self._refresh_road_names()
     def _set_field(self,combo,layer,names):
@@ -110,7 +110,7 @@ class RindoJump:
         if not isinstance(layer,QgsVectorLayer) or not field_name: return []
         idx=layer.fields().indexFromName(field_name)
         if idx<0: return []
-        req=QgsFeatureRequest().setFlags(QgsFeatureRequest.NoGeometry); req.setSubsetOfAttributes([idx]); values=set()
+        req=QgsFeatureRequest().setFlags(QgsFeatureRequest.Flag.NoGeometry); req.setSubsetOfAttributes([idx]); values=set()
         for f in layer.getFeatures(req):
             value=f[field_name]
             if value is None: continue
@@ -127,7 +127,11 @@ class RindoJump:
         cp=QCompleter(values,combo); cp.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         cp.setFilterMode(Qt.MatchFlag.MatchContains if contains else Qt.MatchFlag.MatchStartsWith); combo.setCompleter(cp)
     def _refresh_office_codes(self):
-        if self.dlg: self._set_candidates(self.dlg.officeCodeCombo,self._unique_values(self.dlg.layerCombo.currentLayer(),self.dlg.officeFieldCombo.currentField(),True),False)
+        if not self.dlg:
+            return
+        layer=self.dlg.layerCombo.currentLayer(); field_name=self.dlg.officeFieldCombo.currentField()
+        integer_only=isinstance(layer,QgsVectorLayer) and self._field_is_numeric(layer,field_name)
+        self._set_candidates(self.dlg.officeCodeCombo,self._unique_values(layer,field_name,integer_only),False)
     def _refresh_road_names(self):
         if self.dlg: self._set_candidates(self.dlg.roadNameCombo,self._unique_values(self.dlg.layerCombo.currentLayer(),self.dlg.roadFieldCombo.currentField()),True)
     def _field_is_numeric(self,layer,field_name):
@@ -159,10 +163,14 @@ class RindoJump:
         layer=self.dlg.layerCombo.currentLayer(); office_field=self.dlg.officeFieldCombo.currentField(); road_field=self.dlg.roadFieldCombo.currentField()
         office_text=self.dlg.officeCodeCombo.currentText().strip(); road_name=self.dlg.roadNameCombo.currentText().strip()
         if not isinstance(layer,QgsVectorLayer): QMessageBox.warning(self.iface.mainWindow(),'林道Jump','林道レイヤを選択してください。'); return False
-        if not office_text or not road_name: QMessageBox.warning(self.iface.mainWindow(),'林道Jump','署コードと林道名を入力してください。'); return False
-        try: office_code=int(office_text)
-        except ValueError: QMessageBox.warning(self.iface.mainWindow(),'林道Jump','署コードは整数で入力してください。'); return False
-        office_value=str(office_code) if self._field_is_numeric(layer,office_field) else QgsExpression.quotedValue(str(office_code))
+        if not office_text or not road_name: QMessageBox.warning(self.iface.mainWindow(),'林道Jump','署コードまたは署名称と林道名を入力してください。'); return False
+        if self._field_is_numeric(layer,office_field):
+            try:
+                office_value=str(int(float(office_text)))
+            except ValueError:
+                QMessageBox.warning(self.iface.mainWindow(),'林道Jump','選択した署情報フィールドは数値型です。署コードを整数で入力してください。'); return False
+        else:
+            office_value=QgsExpression.quotedValue(office_text)
         exp='"{}" = {} AND "{}" = {}'.format(office_field.replace('"','""'),office_value,road_field.replace('"','""'),QgsExpression.quotedValue(road_name))
         features=list(layer.getFeatures(QgsFeatureRequest().setFilterExpression(exp)))
         layer.removeSelection()
@@ -172,5 +180,5 @@ class RindoJump:
         self.iface.setActiveLayer(layer)
         if not self._zoom(layer,features,self.dlg.lockScaleCheckBox.isChecked()): self.iface.mapCanvas().zoomToSelected(layer)
         if not self.dlg.selectFeaturesCheckBox.isChecked(): layer.removeSelection()
-        self.iface.messageBar().pushMessage('林道Jump','{} 件を検索しました。'.format(len(features)),level=Qgis.Success,duration=4)
+        self.iface.messageBar().pushMessage('林道Jump','{} 件を検索しました。'.format(len(features)),level=Qgis.MessageLevel.Success,duration=4)
         return True

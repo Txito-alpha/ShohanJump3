@@ -3,7 +3,7 @@
 ShohanJump 3
 A QGIS plugin
 This plugin shows specific Shohan and filters by office name.
-version              : 3.2.1
+version              : 3.2.2
 copyright            : (C) 2026 by Hokkaido IT Team
 """
 
@@ -117,12 +117,12 @@ class ShohanJump:
         layer_source = str(settings.value(self.setting_key('layerSource'), '') or '')
         layer_name = str(settings.value(self.setting_key('layerName'), '') or '')
         layers = [layer for layer in QgsProject.instance().mapLayers().values()
-                  if layer.type() == QgsMapLayer.VectorLayer]
+                  if layer.type() == QgsMapLayer.LayerType.VectorLayer]
 
         target = None
         if layer_id:
             target = QgsProject.instance().mapLayer(layer_id)
-            if target is not None and target.type() != QgsMapLayer.VectorLayer:
+            if target is not None and target.type() != QgsMapLayer.LayerType.VectorLayer:
                 target = None
         if target is None and layer_source:
             target = next((layer for layer in layers if layer.source() == layer_source), None)
@@ -211,8 +211,15 @@ class ShohanJump:
         try:
             def deselect_all_features():
                 for layer in QgsProject.instance().mapLayers().values():
-                    if layer.type() == QgsMapLayer.VectorLayer and layer.selectedFeatureCount() > 0:
+                    if layer.type() == QgsMapLayer.LayerType.VectorLayer and layer.selectedFeatureCount() > 0:
                         layer.removeSelection()
+
+            def preferred_field(layer, names):
+                """候補名のうちレイヤに存在する最初のフィールド名を返す。"""
+                if layer is None:
+                    return None
+                available = [field.name() for field in layer.fields()]
+                return next((name for name in names if name in available), None)
 
             def select_features(layer, field_d, value_d, field_a, value_a, field_b, value_b, field_c):
                 conditions = []
@@ -240,7 +247,7 @@ class ShohanJump:
                             f"{QgsExpression.quotedString(value_b[i] + '%')} and "
                             f"{QgsExpression.quotedColumnRef(field_c)} = {ShohanEdaban}"
                         )
-                        layer.selectByExpression(expr, QgsVectorLayer.AddToSelection)
+                        layer.selectByExpression(expr, QgsVectorLayer.SelectBehavior.AddToSelection)
                         i += 1 + s
 
             def set_default_shohankukaku_layer():
@@ -250,7 +257,7 @@ class ShohanJump:
                 exact_match = None
                 partial_match = None
                 for candidate in QgsProject.instance().mapLayers().values():
-                    if candidate.type() != QgsMapLayer.VectorLayer:
+                    if candidate.type() != QgsMapLayer.LayerType.VectorLayer:
                         continue
                     if candidate.name() == '小班区画':
                         exact_match = candidate
@@ -271,7 +278,7 @@ class ShohanJump:
                 self.dlg.shomeisho.clear()
                 self.dlg.shomeisho.addItem('')
                 values = []
-                if layer is not None and layer.type() == QgsMapLayer.VectorLayer and '署名称' in [field.name() for field in layer.fields()]:
+                if layer is not None and layer.type() == QgsMapLayer.LayerType.VectorLayer and '署名称' in [field.name() for field in layer.fields()]:
                     idx = layer.fields().indexFromName('署名称')
                     values = sorted({str(value) for value in layer.uniqueValues(idx)
                                      if value not in [None, '']})
@@ -323,12 +330,16 @@ class ShohanJump:
                 value_d = self.dlg.shomeisho.currentText()
                 field_a = '林班主番'
                 value_a = self.dlg.rinpan.value()
-                field_b = '小班名'
+                field_b = preferred_field(layer, ['小班名', '小班名称'])
                 value_b = self.dlg.shohan.text()
                 field_c = '小班枝番'
                 translation_table = str.maketrans({chr(0xFF01 + i): chr(0x21 + i) for i in range(94)})
                 value_b = value_b.translate(translation_table)
-                if layer is not None and layer.type() == QgsMapLayer.VectorLayer:
+                if layer is not None and layer.type() == QgsMapLayer.LayerType.VectorLayer:
+                    if not field_b:
+                        self.dlg.label_5.setText('「小班名」または「小班名称」フィールドがありません。')
+                        self.dlg.label_5.setStyleSheet('QLabel { color : red; }')
+                        return
                     deselect_all_features()
                     select_features(layer, field_d, value_d, field_a, value_a, field_b, value_b, field_c)
                     selected_features = layer.selectedFeatureCount()
