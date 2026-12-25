@@ -7,11 +7,11 @@
     <x>0</x>
     <y>0</y>
     <width>260</width>
-    <height>340</height>
+    <height>300</height>
    </rect>
   </property>
   <property name="sizePolicy">
-   <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+   <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
     <horstretch>0</horstretch>
     <verstretch>0</verstretch>
    </sizepolicy>
@@ -75,6 +75,19 @@
       </widget>
      </item>
      <item>
+      <widget class="QCheckBox" name="bulk_mode">
+       <property name="text">
+        <string>Excelからコピー＆ペースト</string>
+       </property>
+       <property name="toolTip">
+        <string>オンにすると、Excelから林班・小班の表を貼り付けて一括選択するモードになります。オフにすると、林班主番・小班名を入力する従来のモードに戻ります。</string>
+       </property>
+       <property name="checked">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
       <widget class="QLabel" name="label_2">
        <property name="text">
         <string>林班主番</string>
@@ -117,6 +130,30 @@
        </property>
        <property name="maxLength">
         <number>30</number>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPlainTextEdit" name="bulk_input">
+       <property name="toolTip">
+        <string>ExcelでA列（林班主番）とB列（小班名・枝番、例: い1 / いろ2 / い０１）を範囲選択してコピーし、ここに貼り付け（ペースト）てください。小班名と枝番が別の列（B列=い / C列=1）の場合は、A〜C列をまとめて貼り付ければ自動で「い1」に結合します。B列が空白の行は林班全体を選択します。見出し行は自動で読み飛ばします。「い０１」のような全角・0付きの枝番は「い1」に自動で直します。</string>
+       </property>
+       <property name="placeholderText">
+        <string>[林班]	[小班]	[枝番]
+10	い1
+10	ろ
+12	い０１
+12	は	2</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="bulk_clear">
+       <property name="text">
+        <string>入力内容をクリア</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
        </property>
       </widget>
      </item>

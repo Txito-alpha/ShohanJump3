@@ -3,11 +3,11 @@
 ShohanJump 3
 A QGIS plugin
 This plugin shows specific Shohan and filters by office name.
-version              : 3.2.2
+version              : 3.3.2
 copyright            : (C) 2026 by Hokkaido IT Team
 """
 
-from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication
+from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication, QTimer
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QToolBar
 from qgis.utils import iface
@@ -16,6 +16,22 @@ from qgis.core import QgsProject, QgsMapLayer, QgsExpression, QgsCoordinateTrans
 from .shohan_jump_dialog import ShohanJumpDialog
 from .rindo_jump.rindo_jump import RindoJump
 import os.path
+import re
+
+# 全角英数記号（！〜～）→半角、全角スペース→半角スペース
+ZEN2HAN = str.maketrans({chr(0xFF01 + i): chr(0x21 + i) for i in range(94)})
+ZEN2HAN[0x3000] = ' '
+
+
+def normalize_shohan_text(text):
+    """小班名・枝番の表記ゆれを直す。
+
+    例: 「い０１」→「い1」、「い01ろ02」→「い1ろ2」、「は 2」→「は2」
+    全角数字を半角にし、空白を除き、枝番の先頭の0を取る（「い10」はそのまま、「い00」は「い0」）。
+    """
+    text = str(text or '').translate(ZEN2HAN).replace(' ', '')
+    return re.sub(r'(?<=\D)0+(?=\d)', '', text)
+
 
 class ShohanJump:
     """QGIS Plugin Implementation."""
@@ -150,6 +166,16 @@ class ShohanJump:
         self.dlg.shohan.setText(str(
             settings.value(self.setting_key('shohan'), '') or ''
         ))
+        self.dlg.bulk_input.setPlainText(str(
+            settings.value(self.setting_key('bulkInput'), '') or ''
+        ))
+        bulk_key = self.setting_key('bulkMode')
+        if settings.contains(bulk_key):
+            bulk_mode = self.bool_setting('bulkMode', False)
+        else:
+            # 3.3.0からの移行：一括入力欄に内容が残っていればExcel貼付モードで開く。
+            bulk_mode = bool(self.dlg.bulk_input.toPlainText().strip())
+        self.dlg.bulk_mode.setChecked(bulk_mode)
         self.dlg.keep_selection.setChecked(
             self.bool_setting('keepSelection', False)
         )
@@ -185,6 +211,8 @@ class ShohanJump:
         )
         settings.setValue(self.setting_key('rinpan'), self.dlg.rinpan.value())
         settings.setValue(self.setting_key('shohan'), self.dlg.shohan.text())
+        settings.setValue(self.setting_key('bulkInput'), self.dlg.bulk_input.toPlainText())
+        settings.setValue(self.setting_key('bulkMode'), self.dlg.bulk_mode.isChecked())
         settings.setValue(
             self.setting_key('keepSelection'),
             self.dlg.keep_selection.isChecked()
@@ -198,6 +226,41 @@ class ShohanJump:
             self.dlg.close_form_after_zoom.isChecked()
         )
         settings.remove(self.setting_key('keepFormOpen'))
+
+    def apply_input_mode(self, checked=None):
+        """「Excelからコピー＆ペースト」トグルに合わせて、従来の入力欄と一括入力欄を切り替える。"""
+        bulk = self.dlg.bulk_mode.isChecked()
+        for widget in (self.dlg.label_2, self.dlg.rinpan, self.dlg.label_3, self.dlg.shohan):
+            widget.setVisible(not bulk)
+        for widget in (self.dlg.bulk_input, self.dlg.bulk_clear):
+            widget.setVisible(bulk)
+        self.dlg.label_5.setText('')
+        if bulk:
+            self.dlg.bulk_input.setFocus()
+        else:
+            self.dlg.shohan.setFocus()
+        # 非表示にした欄の分だけ高さを詰める（レイアウト更新後に実行）。
+        QTimer.singleShot(0, self.fit_dialog_height)
+
+    def set_bulk_input_rows(self, rows=10):
+        """貼り付け欄の高さを、文字の行数に合わせて固定する（はみ出した分はスクロール）。"""
+        edit = self.dlg.bulk_input
+        margins = edit.contentsMargins()
+        doc_margin = edit.document().documentMargin()
+        height = (edit.fontMetrics().lineSpacing() * rows
+                  + int(doc_margin * 2)
+                  + margins.top() + margins.bottom()
+                  + edit.frameWidth() * 2)
+        edit.setFixedHeight(height)
+
+    def fit_dialog_height(self):
+        """ダイアログの高さを、表示中の部品が収まる最小限に合わせる（幅は維持）。"""
+        layout = self.dlg.layout()
+        if layout is not None:
+            layout.invalidate()
+            layout.activate()
+        self.dlg.setMinimumHeight(0)
+        self.dlg.resize(self.dlg.width(), self.dlg.minimumSizeHint().height())
 
     def run(self):
         if self.dialog_running:
@@ -221,14 +284,15 @@ class ShohanJump:
                 available = [field.name() for field in layer.fields()]
                 return next((name for name in names if name in available), None)
 
-            def select_features(layer, field_d, value_d, field_a, value_a, field_b, value_b, field_c):
+            def select_features(layer, field_d, value_d, field_a, value_a, field_b, value_b, field_c,
+                                behavior=QgsVectorLayer.SelectBehavior.SetSelection):
                 conditions = []
                 if value_d.strip():
                     conditions.append("{} = {}".format(QgsExpression.quotedColumnRef(field_d), QgsExpression.quotedString(value_d.strip())))
                 conditions.append("{} = {}".format(QgsExpression.quotedColumnRef(field_a), value_a))
                 base_expr = ' and '.join(conditions)
                 if value_b.strip() == '':
-                    layer.selectByExpression(base_expr)
+                    layer.selectByExpression(base_expr, behavior)
                 else:
                     characters = len(value_b)
                     i = 0
@@ -245,10 +309,57 @@ class ShohanJump:
                             f"{base_expr} and "
                             f"{QgsExpression.quotedColumnRef(field_b)} LIKE "
                             f"{QgsExpression.quotedString(value_b[i] + '%')} and "
-                            f"{QgsExpression.quotedColumnRef(field_c)} = {ShohanEdaban}"
+                            f"{QgsExpression.quotedColumnRef(field_c)} = {int(ShohanEdaban)}"
                         )
                         layer.selectByExpression(expr, QgsVectorLayer.SelectBehavior.AddToSelection)
                         i += 1 + s
+
+            def parse_bulk_input(text):
+                """Excelから貼り付けた表（A列=林班、B列=小班、C列=枝番〔任意〕）を解析する。
+
+                戻り値: ([(林班主番, 小班文字列), ...], [読み取れなかった行番号, ...])
+                タブ区切りを基本とし、カンマ・空白区切りにも対応する。
+                林班が数値でない行（見出し行など）と空行は読み飛ばす。
+                小班名と枝番が別セル（例: 「い」「1」「０１」）の場合は結合して「い1」とする。
+                """
+                rows = []
+                skipped = []
+                for line_no, raw in enumerate(text.splitlines(), start=1):
+                    line = raw.translate(ZEN2HAN).strip()
+                    if not line:
+                        continue
+                    if '\t' in line:
+                        cells = line.split('\t')
+                    elif ',' in line:
+                        cells = line.split(',')
+                    else:
+                        cells = line.split()
+                    cells = [c.strip().strip('"').strip() for c in cells]
+                    rin_text = cells[0] if cells else ''
+                    sho_text = cells[1] if len(cells) > 1 else ''
+                    eda_text = cells[2] if len(cells) > 2 else ''
+                    sho_text = join_shohan_edaban(sho_text, eda_text)
+                    m = re.fullmatch(r'(\d+)(?:\.0+)?', rin_text)
+                    if not m:
+                        if line_no == 1 or rows == []:
+                            continue  # 見出し行とみなす
+                        skipped.append(line_no)
+                        continue
+                    rows.append((int(m.group(1)), normalize_shohan_text(sho_text)))
+                return rows, skipped
+
+            def join_shohan_edaban(sho_text, eda_text):
+                """C列に枝番だけが入っている場合、B列の小班名に結合する。
+
+                B列に数字が含まれない（小班名だけ）かつC列が0〜2桁の整数のときに限り結合する。
+                それ以外（C列が空・数字以外・面積などの小数）はC列を無視する。
+                """
+                sho = normalize_shohan_text(sho_text)
+                eda = str(eda_text or '').translate(ZEN2HAN).replace(' ', '')
+                m_eda = re.fullmatch(r'0*(\d{1,2})(?:\.0+)?', eda)
+                if sho and m_eda and not re.search(r'\d', sho):
+                    return sho + m_eda.group(1)
+                return sho
 
             def set_default_shohankukaku_layer():
                 current_layer = self.dlg.shohankukaku.currentLayer()
@@ -333,21 +444,41 @@ class ShohanJump:
                 field_b = preferred_field(layer, ['小班名', '小班名称'])
                 value_b = self.dlg.shohan.text()
                 field_c = '小班枝番'
-                translation_table = str.maketrans({chr(0xFF01 + i): chr(0x21 + i) for i in range(94)})
-                value_b = value_b.translate(translation_table)
+                value_b = normalize_shohan_text(value_b)
+                bulk_mode = self.dlg.bulk_mode.isChecked()
+                bulk_text = self.dlg.bulk_input.toPlainText()
+                skipped = []
                 if layer is not None and layer.type() == QgsMapLayer.LayerType.VectorLayer:
                     if not field_b:
                         self.dlg.label_5.setText('「小班名」または「小班名称」フィールドがありません。')
                         self.dlg.label_5.setStyleSheet('QLabel { color : red; }')
                         return
+                    if bulk_mode and not bulk_text.strip():
+                        self.dlg.label_5.setText('Excelの表を貼り付けてください。')
+                        self.dlg.label_5.setStyleSheet('QLabel { color : red; }')
+                        return
                     deselect_all_features()
-                    select_features(layer, field_d, value_d, field_a, value_a, field_b, value_b, field_c)
+                    if bulk_mode:
+                        # Excel貼付モード：林班主番・小班名欄は使わない。
+                        rows, skipped = parse_bulk_input(bulk_text)
+                        if not rows:
+                            self.dlg.label_5.setText('一括入力から林班・小班を読み取れません。')
+                            self.dlg.label_5.setStyleSheet('QLabel { color : red; }')
+                            return
+                        layer.removeSelection()
+                        for rin, sho in rows:
+                            select_features(layer, field_d, value_d, field_a, rin, field_b, sho,
+                                            field_c, QgsVectorLayer.SelectBehavior.AddToSelection)
+                    else:
+                        select_features(layer, field_d, value_d, field_a, value_a, field_b, value_b, field_c)
                     selected_features = layer.selectedFeatureCount()
                 if selected_features:
                     jump_the_shohan(layer)
                     if not self.dlg.keep_selection.isChecked():
                         layer.removeSelection()
                     comment = ''
+                    if skipped:
+                        comment = '読込不可の行: {}'.format(','.join(map(str, skipped[:10])))
                 else:
                     comment = '小班が存在しません。'
                 self.dlg.label_5.setText(comment)
@@ -363,6 +494,18 @@ class ShohanJump:
             except (TypeError, RuntimeError):
                 pass
             self.dlg.button_box.accepted.connect(execute_jump_with_form_option)
+            try:
+                self.dlg.bulk_clear.clicked.disconnect()
+            except (TypeError, RuntimeError):
+                pass
+            self.dlg.bulk_clear.clicked.connect(self.dlg.bulk_input.clear)
+            try:
+                self.dlg.bulk_mode.toggled.disconnect()
+            except (TypeError, RuntimeError):
+                pass
+            self.dlg.bulk_mode.toggled.connect(self.apply_input_mode)
+            self.set_bulk_input_rows(10)
+            self.apply_input_mode()
             self.dlg.show()
             self.dlg.exec()
             self.save_input_settings()
